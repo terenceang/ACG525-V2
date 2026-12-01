@@ -1,4 +1,5 @@
-// ACG525-V2 RTC display. A nonempty DISPLAY_TEXT shows a fixed pattern.
+// Board top level. Connects the RTC, OLED, seven-segment display, LEDs, and HDMI.
+// DISPLAY_TEXT is an optional fixed test pattern for the seven-segment display.
 module top #(
     parameter [127:0] DISPLAY_TEXT = ""
 ) (
@@ -20,6 +21,7 @@ module top #(
     output wire [2:0] hdmi_data_p,
     output wire [2:0] hdmi_data_n
 );
+    // The decimal points divide the time into HH.MM.SS.hh.
     localparam [7:0] CLOCK_POINTS = 8'b0101_0100;
     wire [31:0] clock_value;
     wire oled_scl_low, oled_sda_low, oled_bus_released;
@@ -33,8 +35,10 @@ module top #(
     reg key2_stable_pressed;
     reg hdmi_muted;
 
+    // A pressed button lights its matching LED. With all buttons up, show the sweep.
     assign user_led = (|keys_pressed) ? {1'b0, keys_pressed} : sweep_led;
 
+    // Sample HDMI status twice before reporting it on the board-clock UART.
     always @(posedge clk or negedge reset_n) begin
         if (!reset_n) begin
             hdmi_status_meta <= 3'd0;
@@ -45,7 +49,8 @@ module top #(
         end
     end
 
-    // Require 10 ms of stable input. Toggle on a press and rearm on release.
+    // 500,000 clocks at 50 MHz give 10 ms. Any bounce back to the old state
+    // restarts the count. Accept both transitions but toggle mute only on a press.
     always @(posedge clk or negedge reset_n) begin
         if (!reset_n) begin
             key2_debounce_count <= 19'd0;
@@ -63,11 +68,14 @@ module top #(
         end
     end
 
-    // The OLED initializes first and shares the bus with the RTC for date refreshes.
+    // I²C is open drain. Either controller may pull a line low. When both
+    // release it with high impedance (Z), the board's pull-up makes it high.
     assign oled_scl = (oled_scl_low || rtc_scl_low) ? 1'b0 : 1'bz;
     assign oled_sda = (oled_sda_low || rtc_sda_low) ? 1'b0 : 1'bz;
 
-    // Pack up to eight hex digits. A period lights the preceding digit's point.
+    // Pack eight hexadecimal digits into bits 31:0 and their points into bits 39:32.
+    // Verilog packs the rightmost character into the lowest byte, so a period
+    // is encountered before the digit it belongs to.
     function [39:0] display_7seg;
         input [127:0] display_text;
         integer char_index;
@@ -100,6 +108,7 @@ module top #(
         end
     endfunction
 
+    // The test string is a parameter, so conversion happens at build time.
     localparam [39:0] DISPLAY_FRAME = display_7seg(DISPLAY_TEXT);
 
     buttons user_buttons (
@@ -116,6 +125,8 @@ module top #(
         .user_led(sweep_led)
     );
 
+    // The OLED initializes first. The drivers use bus_released and bus_busy
+    // to take turns on the shared bus after startup.
     oled_display panel (
         .clk(clk),
         .reset_n(reset_n),
@@ -123,17 +134,25 @@ module top #(
         .sda(oled_sda),
         .scl_low(oled_scl_low),
         .sda_low(oled_sda_low),
-        .calendar_date(calendar_date), .rtc_busy(rtc_bus_busy),
+        .calendar_date(calendar_date),
+        .rtc_busy(rtc_bus_busy),
         .bus_released(oled_bus_released)
     );
 
     rtc_clock wall_clock (
-        .clk(clk), .reset_n(reset_n), .bus_ready(oled_bus_released),
-        .scl(oled_scl), .sda(oled_sda),
-        .scl_low(rtc_scl_low), .sda_low(rtc_sda_low),
-        .uart_rx(uart_rx), .uart_tx(uart_tx),
-        .clock_value(clock_value), .calendar_date(calendar_date),
-        .bus_busy(rtc_bus_busy), .hdmi_status(hdmi_status)
+        .clk(clk),
+        .reset_n(reset_n),
+        .bus_ready(oled_bus_released),
+        .scl(oled_scl),
+        .sda(oled_sda),
+        .scl_low(rtc_scl_low),
+        .sda_low(rtc_sda_low),
+        .uart_rx(uart_rx),
+        .uart_tx(uart_tx),
+        .clock_value(clock_value),
+        .calendar_date(calendar_date),
+        .bus_busy(rtc_bus_busy),
+        .hdmi_status(hdmi_status)
     );
 
     seven_segment display (
@@ -147,8 +166,13 @@ module top #(
     );
 
     hdmi_demo hdmi_output (
-        .clk(clk), .reset_n(reset_n), .audio_muted(hdmi_muted),
-        .tmds_clk_p(hdmi_clk_p), .tmds_clk_n(hdmi_clk_n),
-        .tmds_data_p(hdmi_data_p), .tmds_data_n(hdmi_data_n), .status(hdmi_clock_status)
+        .clk(clk),
+        .reset_n(reset_n),
+        .audio_muted(hdmi_muted),
+        .tmds_clk_p(hdmi_clk_p),
+        .tmds_clk_n(hdmi_clk_n),
+        .tmds_data_p(hdmi_data_p),
+        .tmds_data_n(hdmi_data_n),
+        .status(hdmi_clock_status)
     );
 endmodule

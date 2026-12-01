@@ -58,6 +58,8 @@ localparam int AUDIO_BIT_WIDTH_COMPARATOR = AUDIO_BIT_WIDTH < 20 ? 20 : AUDIO_BI
 localparam bit [2:0] WORD_LENGTH = 3'(AUDIO_BIT_WIDTH_COMPARATOR - AUDIO_BIT_WIDTH);
 localparam bit WORD_LENGTH_LIMIT = AUDIO_BIT_WIDTH <= 20 ? 1'b0 : 1'b1;
 
+// Alternate between two groups of four stereo samples. One group can fill
+// while the scheduler copies the other group into the next packet.
 logic sample_buffer_current = 1'b0;
 logic [1:0] samples_remaining = 2'd0;
 logic [23:0] audio_sample_word_buffer [1:0] [3:0] [1:0];
@@ -145,6 +147,8 @@ begin
         if (reset)
             last_clk_audio_counter_wrap <= 1'b0;
     end
+    // At each packet boundary, prioritize clock recovery and audio samples.
+    // Send pending InfoFrames next, then a null packet if nothing is due.
     else if (packet_enable)
     begin
         if (last_clk_audio_counter_wrap ^ clk_audio_counter_wrap)

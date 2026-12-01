@@ -16,6 +16,8 @@ module tmds_channel
     output logic [9:0] tmds
 );
 
+// First reduce bit transitions in each byte. Then choose whether to
+// invert that result to keep the running count of ones and zeros balanced.
 // See Section 5.4.4.1
 // Below is a direct implementation of Figure 5-7, using the same variable names.
 
@@ -154,7 +156,7 @@ generate
             : 10'b1011000011;
 endgenerate
 
-// Apply selected mode.
+// Select the 10-bit symbol for video, control, a data island, or a guard band.
 always @(posedge clk_pixel)
 begin
     case (mode)

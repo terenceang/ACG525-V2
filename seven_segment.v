@@ -43,7 +43,8 @@ module seven_segment (
         end
     endfunction
 
-    // Build the MSB-first frame: active-low point and segments, then digit enable.
+    // The upper byte controls the active-low segments (0 lights a segment).
+    // The lower byte selects one digit. Shift the frame most significant bit first.
     function [15:0] display_frame;
         input [31:0] display_value;
         input [7:0] points;
@@ -51,6 +52,7 @@ module seven_segment (
         reg [3:0] digit;
         reg [7:0] digit_select;
         begin
+            // The lowest four bits belong to digit 0. Each next digit uses four more bits.
             digit = display_value[{position, 2'b00} +: 4];
             digit_select = 8'b0000_0001 << position;
             display_frame = {~points[position], segments_n(digit), digit_select};
@@ -98,6 +100,8 @@ module seven_segment (
             end else if (scan_cycle == 16'd257) begin
                 // Finish the last shift pulse before latching the digit.
                 sh_cp <= 1'b0;
+            // The latch transfers all 16 bits to the outputs together. The
+            // selected digit stays lit until the next slot's latch pulse.
             end else if (scan_cycle == 16'd265) begin
                 st_cp <= 1'b1;
             end else if (scan_cycle == 16'd273) begin

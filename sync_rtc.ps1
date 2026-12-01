@@ -1,3 +1,4 @@
+# Read or set the PCF8563 calendar through the FPGA UART.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
@@ -8,6 +9,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# BCD puts the decimal tens digit in the high nibble and units in the low nibble.
 function ConvertTo-Bcd([int]$Value) {
     return [byte]((([int][Math]::Floor($Value / 10)) -shl 4) -bor ($Value % 10))
 }
@@ -26,6 +28,7 @@ try {
     if ($ReadOnly) {
         $serial.Write([byte[]]@(0xA6), 0, 1)
     } else {
+        # Start the write near a whole second so the RTC and PC begin in phase.
         $nextSecond = (Get-Date).AddSeconds(1)
         $nextSecond = $nextSecond.AddTicks(-($nextSecond.Ticks % [TimeSpan]::TicksPerSecond))
         while ((Get-Date) -lt $nextSecond) {
@@ -35,12 +38,15 @@ try {
         if ($sent.Year -lt 2000 -or $sent.Year -gt 2099) {
             throw 'This sync script supports PC dates from 2000 through 2099.'
         }
+        # Match the RTC register order, from seconds to the two-digit year.
+        # DayOfWeek is binary with Sunday as zero. The other fields are BCD.
         [byte[]]$calendar = @(
             (ConvertTo-Bcd $sent.Second), (ConvertTo-Bcd $sent.Minute),
             (ConvertTo-Bcd $sent.Hour), (ConvertTo-Bcd $sent.Day),
             [byte]$sent.DayOfWeek, (ConvertTo-Bcd $sent.Month),
             (ConvertTo-Bcd ($sent.Year - 2000))
         )
+        # The FPGA checks the XOR of the seven calendar bytes before writing.
         [byte]$checksum = 0
         foreach ($value in $calendar) {
             $checksum = $checksum -bxor $value
@@ -57,6 +63,8 @@ try {
         throw ('Unexpected RTC reply 0x{0:X2}.' -f $status)
     }
 
+    # After the success byte, read the same seven registers back. DateTime
+    # validates the date, and the weekday check catches inconsistent RTC data.
     $result = for ($index = 0; $index -lt 7; $index++) { $serial.ReadByte() }
     $rtcTime = [datetime]::new(
         (2000 + (ConvertFrom-Bcd $result[6])), (ConvertFrom-Bcd $result[5]),
@@ -72,5 +80,6 @@ try {
 
     Write-Output ('RTC {0:yyyy-MM-dd HH:mm:ss} ({1})' -f $rtcTime, $Port)
 } finally {
+    # Release the COM port even if a read times out or validation fails.
     $serial.Dispose()
 }

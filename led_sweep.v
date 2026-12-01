@@ -1,4 +1,4 @@
-// Knight Rider sweep across the four active-high user LEDs.
+// Sweeps one lit LED back and forth across D0 through D3.
 module led_sweep (
     input  wire       clk,
     input  wire       reset_n,
@@ -17,6 +17,8 @@ module led_sweep (
             toward_led3 <= 1'b1;
         end else if (led_cycle == LAST_LED_CYCLE) begin
             led_cycle <= 23'd0;
+            // The output pattern is also the current position. At an end,
+            // step inward and remember the new direction for the next tick.
             case (user_led)
                 4'b0001: begin
                     user_led <= 4'b0010;

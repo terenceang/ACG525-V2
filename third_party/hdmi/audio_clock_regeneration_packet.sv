@@ -1,6 +1,8 @@
 // Implementation of HDMI audio clock regeneration packet
 // By Sameer Puri https://github.com/sameer
 
+// N and CTS tell the display how to recover the audio sample clock from
+// the pixel clock. In this mode Fs = pixel clock × N / (128 × CTS).
 // See HDMI 1.4b Section 5.3.3
 module audio_clock_regeneration_packet
 #(

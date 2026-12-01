@@ -223,6 +223,8 @@ begin
     end
 end
 
+// The first screen_width pixels and screen_height lines are active video.
+// Register that decision to align it with RGB from the pattern generator.
 // See Section 5.2
 logic video_data_period = 0;
 always_ff @(posedge clk_pixel)
@@ -257,6 +259,8 @@ generate
             end
         end
 
+        // HDMI uses blanking space for audio and metadata. Leave room for
+        // control, preamble, and guard symbols before counting 32-pixel packets.
         // See Section 5.2.3.1
         int max_num_packets_alongside;
         logic [4:0] num_packets_alongside;

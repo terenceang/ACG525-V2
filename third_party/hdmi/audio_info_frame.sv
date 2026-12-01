@@ -1,6 +1,7 @@
 // Implementation of HDMI audio info frame
 // By Sameer Puri https://github.com/sameer
 
+// Describes the audio stream. The actual samples travel in separate packets.
 // See Section 8.2.2
 module audio_info_frame
 #(
@@ -32,6 +33,7 @@ assign header = {{3'b0, LENGTH}, VERSION, {1'b1, TYPE}};
 // PB21-27 = sub3
 logic [7:0] packet_bytes [27:0];
 
+// PB0 balances the sum of the header and used payload bytes to zero modulo 256.
 assign packet_bytes[0] = 8'd1 + ~(header[23:16] + header[15:8] + header[7:0] + packet_bytes[5] + packet_bytes[4] + packet_bytes[3] + packet_bytes[2] + packet_bytes[1]);
 assign packet_bytes[1] = {AUDIO_CODING_TYPE, 1'b0, AUDIO_CHANNEL_COUNT};
 assign packet_bytes[2] = {3'd0, SAMPLING_FREQUENCY, SAMPLE_SIZE};

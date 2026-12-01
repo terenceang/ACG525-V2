@@ -23,6 +23,8 @@ end
 wire [5:0] counter_t2 = {counter, 1'b0};
 wire [5:0] counter_t2_p1 = {counter, 1'b1};
 
+// Each packet pixel sends one header bit and two bits from each of four
+// subpackets. Append eight BCH parity bits to the end of each block.
 // Initialize parity bits to 0
 logic [7:0] parity [4:0] = '{8'd0, 8'd0, 8'd0, 8'd0, 8'd0};
 

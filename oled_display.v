@@ -1,4 +1,5 @@
-// Draws the RTC calendar card on the 128x64 OLED.
+// Draws the RTC calendar card on the 128×64 OLED.
+// Generates display bytes on demand from a date snapshot.
 module oled_display #(
     parameter [17:0] STARTUP_TICKS = 18'd19999
 ) (
@@ -6,12 +7,13 @@ module oled_display #(
     input wire reset_n,
     input wire scl,
     input wire sda,
-    input wire [13:0] calendar_date,
+    input wire [13:0] calendar_date, // BCD month, BCD day, binary weekday
     input wire rtc_busy,
     output reg scl_low,
     output reg sda_low,
     output wire bus_released
 );
+    // Wire-level states clock out each byte and wait for the ninth-bit ACK.
     localparam [3:0] WAIT_BUS     = 4'd0,
                      BIT_LOW      = 4'd1,
                      BIT_SETUP    = 4'd2,
@@ -25,6 +27,8 @@ module oled_display #(
                      RECOVER_HIGH = 4'd10,
                      RECOVER_HOLD = 4'd11;
 
+    // An OLED frame is eight pages of 128 columns. Set the page and column
+    // address, then stream that page’s data as a separate I²C transfer.
     localparam [2:0] INIT       = 3'd0,
                      PAGE_SETUP = 3'd1,
                      PAGE_DATA  = 3'd2,
@@ -41,8 +45,9 @@ module oled_display #(
     reg recovery_attempted, recovering;
     reg [3:0] recovery_pulses;
     reg panel_ready;
-    reg [13:0] frame_date;
+    reg [13:0] frame_date; // Keep one date for the whole frame, even at midnight
     wire refresh_pending = panel_ready && calendar_date != frame_date;
+    // Byte 0 is the device address and byte 1 is the control byte.
     wire [7:0] last_byte = (transfer == INIT)       ? 8'd14 :
                            (transfer == PAGE_SETUP) ? 8'd4 :
                            (transfer == PAGE_DATA)  ? 8'd129 : 8'd2;
@@ -129,6 +134,8 @@ module oled_display #(
         endcase
     endfunction
 
+    // Center the label in 8-pixel cells. Select one glyph and then one of
+    // its five drawn columns. The remaining columns provide spacing.
     function [7:0] label_column;
         input [75:0] label;
         input [7:0] column;
@@ -145,6 +152,8 @@ module oled_display #(
         end
     endfunction
 
+    // Enlarge the date digits four times in both directions. A single digit
+    // is centered on its own. A zero day is the placeholder for an unset RTC.
     function [7:0] day_column;
         input [5:0] day;
         input [2:0] current_page;
@@ -175,6 +184,8 @@ module oled_display #(
         end
     endfunction
 
+    // A page byte contains eight vertical pixels. Pages 0–1 form the banner,
+    // pages 2–5 hold the large date, and page 6 holds the weekday.
     function [7:0] page_pixels;
         input [2:0] current_page;
         input [7:0] column;
@@ -206,6 +217,7 @@ module oled_display #(
         input [7:0] position;
         input [13:0] date;
         begin
+            // SSD1306 control byte 0x00 selects commands, 0x40 selects pixels.
             if (position == 8'd1) begin
                 packet_byte = (kind == PAGE_DATA) ? 8'h40 : 8'h00;
             end else if (kind == PAGE_DATA) begin
@@ -265,6 +277,8 @@ module oled_display #(
                     if (delay_ticks != 18'd0) begin
                         delay_ticks <= delay_ticks - 18'd1;
                     end else if (transfer == DONE) begin
+                        // Wait for the RTC to finish and for both lines to be high
+                        // before taking the bus and capturing the next date.
                         if (refresh_pending && !rtc_busy && scl && sda) begin
                             frame_date <= calendar_date;
                             page <= 3'd0;
@@ -341,6 +355,7 @@ module oled_display #(
                                 // Release the bus if the panel disappears during a refresh.
                                 transfer <= DONE;
                             end else begin
+                                // If startup gets no ACK at 0x3C, retry at 0x3D.
                                 alternate_address <= ~alternate_address;
                                 transfer <= alternate_address ? DONE : INIT;
                                 page <= 3'd0;

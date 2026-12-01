@@ -1,4 +1,4 @@
-// Polls the RTC for wall time and handles the PC's serial set/read requests.
+// Schedules RTC transactions for the displays and handles PC requests over UART.
 module rtc_clock #(
     parameter [18:0] POLL_INTERVAL = 19'd499999,
     parameter [8:0] UART_BIT_CLOCKS = 9'd434,
@@ -13,20 +13,22 @@ module rtc_clock #(
     output wire        sda_low,
     input  wire        uart_rx,
     output wire        uart_tx,
-    output reg  [31:0] clock_value,
-    output reg  [13:0] calendar_date,
+    output reg  [31:0] clock_value,   // Packed BCD: hours, minutes, seconds, hundredths
+    output reg  [13:0] calendar_date, // Packed month (5), day (6), weekday (3)
     output wire        bus_busy,
     input  wire [2:0]  hdmi_status
 );
     localparam [7:0] SET_REQUEST = 8'hA5, READ_REQUEST = 8'hA6, STATUS_REQUEST = 8'hA7,
                      RTC_REPLY = 8'h5A, ERROR_REPLY = 8'h15;
     localparam [18:0] LAST_HUNDREDTH_CYCLE = 19'd499999;
-    localparam [19:0] UART_PACKET_TIMEOUT = 20'd999999;
+    localparam [19:0] UART_PACKET_TIMEOUT = 20'd999999; // About 20 ms between bytes
 
     wire [7:0] rx_data;
     wire rx_valid, tx_busy;
     reg [7:0] tx_data;
     reg tx_start;
+    // Packet index tracks the command, data bytes, and checksum.
+    // Reply count tracks how many bytes still need to go to the UART.
     reg [3:0] packet_index, reply_count;
     reg [7:0] checksum;
     reg [55:0] packet;
@@ -39,7 +41,8 @@ module rtc_clock #(
     wire rtc_done, rtc_failed;
     wire [55:0] rtc_read_data;
 
-    // Clear reserved bits and the month century flag. Check VL separately.
+    // Normalize the seven RTC register bytes. Keep the voltage-low flag
+    // separate so a low battery can mark the calendar invalid.
     wire [55:0] calendar_data = {
         rtc_read_data[55:48], 3'b000, rtc_read_data[44:40],
         5'b00000, rtc_read_data[34:32], 2'b00, rtc_read_data[29:24],
@@ -50,6 +53,8 @@ module rtc_clock #(
 
     wire rtc_valid = !rtc_failed && !rtc_read_data[7] && valid_calendar(calendar_data);
 
+    // Binary-coded decimal (BCD) stores one decimal digit per four bits.
+    // Check both the field range and the low digit, which must be 0 through 9.
     function valid_bcd;
         input [7:0] value, minimum, maximum;
         begin
@@ -124,7 +129,8 @@ module rtc_clock #(
                 packet_index <= 4'd0;
 
             // Set packet: A5, seven calendar bytes (seconds first), XOR of the bytes.
-            // Read request: A6. Success reply: 5A followed by the RTC's calendar.
+            // A6 requests a read. The reply is 5A plus seven bytes, or 15 on error.
+            // A7 returns the three HDMI status bits in the low bits of D0.
             if (rx_valid && !request_pending && !host_operation && reply_count == 4'd0) begin
                 packet_timer <= UART_PACKET_TIMEOUT;
                 if (packet_index == 4'd0 || packet_timer == 20'd0) begin
@@ -154,6 +160,8 @@ module rtc_clock #(
                 end
             end
 
+            // Send the low byte first. Wait until the UART is ready before
+            // moving the following byte into position.
             if (reply_count != 4'd0 && !tx_busy && !tx_start) begin
                 tx_data <= reply[7:0];
                 tx_start <= 1'b1;
@@ -161,6 +169,8 @@ module rtc_clock #(
                 reply_count <= reply_count - 4'd1;
             end
 
+            // Poll about every 10 ms. A queued PC request takes the next free
+            // bus slot ahead of a regular poll, but an active transfer finishes first.
             if (poll_timer != 19'd0)
                 poll_timer <= poll_timer - 19'd1;
             if (bus_ready && !rtc_running && (request_pending || poll_timer == 19'd0)) begin
@@ -173,7 +183,8 @@ module rtc_clock #(
             end
 
             if (rtc_done) begin
-                // Month and day in BCD, followed by the weekday (Sunday = 0).
+                // Keep the last valid date if a read fails. The weekday is
+                // a binary number with Sunday = 0.
                 if (rtc_valid)
                     calendar_date <= {calendar_data[44:40], calendar_data[29:24], calendar_data[34:32]};
                 rtc_running <= 1'b0;
@@ -185,7 +196,8 @@ module rtc_clock #(
             end
 
             // The RTC supplies whole seconds. Interpolate hundredths from 50 MHz
-            // and re-align on each observed RTC second instead of free-running.
+            // and re-align on each observed RTC second. Hold at .99 if the next
+            // valid RTC second is late, for example during an OLED refresh.
             if (rtc_done && rtc_valid &&
                 (!time_valid || rtc_write || clock_value[31:8] != calendar_data[23:0])) begin
                 clock_value <= {calendar_data[23:0], 8'd0};

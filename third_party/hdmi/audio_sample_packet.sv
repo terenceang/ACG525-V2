@@ -59,6 +59,8 @@ module audio_sample_packet
     output logic [55:0] sub [3:0]
 );
 
+// One subpacket carries one stereo sample. Each channel also carries
+// validity, user data, channel status, and parity bits.
 // Left/right channel for stereo audio
 wire [3:0] CHANNEL_LEFT = 4'd1;
 wire [3:0] CHANNEL_RIGHT = 4'd2;
