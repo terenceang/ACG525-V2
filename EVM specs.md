@@ -22,7 +22,7 @@ Both parts use the same 96-ball DDR3L x16 ball assignments and 0.8 mm pitch. The
 | Fitted Micron D9PSK | 8 × 14 mm | 1600 MT/s |
 | Schematic Foresee F60C1A0002-M6AR | 7.5 × 13.5 mm | 1866 MT/s |
 
-Configure the FPGA memory controller using the fitted Micron part's timing limits at the selected data rate. The FPGA configuration determines the board's actual operating rate.
+The V2 core supplies DDR3 at 1.5 V. The DDR3 demo configures a 200 MHz memory clock (400 MT/s), with a 50 MHz, 128-bit native user interface. The full 256 MiB test passed on the fitted board. [DDR3 build and verification](DDR3.md) [DDR3 pin constraints](acg525_ddr3.cst)
 
 ## Carrier peripherals
 

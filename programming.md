@@ -82,53 +82,17 @@ The first command writes the PC's local date, weekday, and time to the PCF8563 a
 
 The serial link runs at 115200 baud, 8N1. A set request starts with `0xA5`, followed by seven calendar bytes in RTC register order starting at register `0x02`, then their XOR checksum. A read request is `0xA6`. The FPGA replies with `0x5A` followed by the seven RTC readback bytes, or `0x15` on error. The RTC supplies whole seconds, and the FPGA polls about every 10 ms and uses its own clock to estimate hundredths.
 
-Send `0xA7` on the same serial port for HDMI diagnostics. The reply is `0xD0` plus flags for PLL lock (bit 2), pixel clock startup (bit 1), and monitor hot plug (bit 0). `0xD7` means all three flags are set.
+Send `0xA7` on the same serial port for HDMI diagnostics. The reply is `0xD0` plus flags for PLL lock (bit 2), pixel clock startup (bit 1), and monitor hot plug (bit 0). `0xD7` means all three flags are set. Send `0xA8` for the [DDR3 test status](DDR3.md#check-the-memory-test).
 
 ### Build and Program from PowerShell
 
-Run from the repository root with Gowin's `gw_sh.exe` and `programmer_cli.exe` on `PATH`. This builds in a temporary directory. The Tcl target uses device version A, which Gowin displays as `GW5A-25A`. The CPU and slave-SPI GPIO options free the shared R3 and T3 pins for OLED I²C.
+Run from the repository root with Gowin's `gw_sh.exe` and `programmer_cli.exe` on PATH. The script builds for GW5A-25A in a temporary directory and returns the bitstream path. The CPU and slave-SPI GPIO options free R3 and T3 for the shared OLED and RTC bus.
 
 ```powershell
-$repo = (Get-Location).Path.Replace('\', '/')
-$gowinIde = Split-Path (Split-Path (Get-Command gw_sh.exe).Source -Parent) -Parent
-$pllInit = (Join-Path $gowinIde 'ipcore\PLL_ADV\data\PLLA\pll_init.v').Replace('\', '/')
-if (-not (Test-Path -LiteralPath $pllInit)) { throw 'Gowin PLL initialization source is missing' }
-$build = Join-Path ([System.IO.Path]::GetTempPath()) ("acg525-" + [guid]::NewGuid())
-New-Item -ItemType Directory -Path $build | Out-Null
-@"
-if {[catch {
-    set_device -name GW5A-25 -device_version A GW5A-LV25UG324C2/I1
-    add_file {$repo/top.v}
-    add_file {$repo/seven_segment.v}
-    add_file {$repo/led_sweep.v}
-    add_file {$repo/buttons.v}
-    add_file {$repo/oled_display.v}
-    add_file {$repo/rtc_clock.v}
-    add_file {$repo/rtc_pcf8563.v}
-    add_file {$repo/rtc_uart.v}
-    add_file {$repo/hdmi_pattern.v}
-    add_file {$repo/hdmi_demo.sv}
-    add_file {$pllInit}
-    foreach source [glob {$repo/third_party/hdmi/*.sv}] {
-        add_file [set source]
-    }
-    add_file {$repo/acg525_v2.cst}
-    add_file {$repo/acg525_v2.sdc}
-    set_option -top_module top -output_base_name acg525_clock -verilog_std sysv2017
-    set_option -use_cpu_as_gpio 1 -use_sspi_as_gpio 1
-    run all
-} err]} { puts stderr [set err]; exit 1 }
-exit
-"@ | Set-Content -LiteralPath (Join-Path $build 'build.tcl') -Encoding ASCII
-Push-Location $build
-try {
-    gw_sh.exe build.tcl
-    if ($LASTEXITCODE -ne 0) { throw "Gowin build failed" }
-} finally {
-    Pop-Location
-}
-$bitstream = Join-Path $build 'impl\pnr\acg525_clock.fs'
+$bitstream = .\build.ps1
 ```
+
+For the DDR3 variant and its UART status command, use the [DDR3 build and test guide](DDR3.md).
 
 List USB endpoints, then scan using the JTAG endpoint. On the tested PC, location `561` was channel 0 and `562` was channel 1. Use the location reported on your PC. The scan at 2 MHz returned one device with ID `0x0001281B`. Gowin reports several GW5A-family names for this shared ID, so use the fitted part and build target to select `GW5A-25A`.
 

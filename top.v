@@ -20,6 +20,24 @@ module top #(
     output wire hdmi_clk_n,
     output wire [2:0] hdmi_data_p,
     output wire [2:0] hdmi_data_n
+`ifdef ACG525_DDR3
+    ,
+    output wire [13:0]  ddr_addr,
+    output wire [2:0]   ddr_bank,
+    output wire         ddr_cs_n,
+    output wire         ddr_ras_n,
+    output wire         ddr_cas_n,
+    output wire         ddr_we_n,
+    output wire         ddr_ck,
+    output wire         ddr_ck_n,
+    output wire         ddr_cke,
+    output wire         ddr_odt,
+    output wire         ddr_reset_n,
+    output wire [1:0]   ddr_dm,
+    inout  wire [15:0]  ddr_dq,
+    inout  wire [1:0]   ddr_dqs,
+    inout  wire [1:0]   ddr_dqs_n
+`endif
 );
     // The decimal points divide the time into HH.MM.SS.hh.
     localparam [7:0] CLOCK_POINTS = 8'b0101_0100;
@@ -34,6 +52,7 @@ module top #(
     reg [18:0] key2_debounce_count;
     reg key2_stable_pressed;
     reg hdmi_muted;
+    wire [7:0] ddr3_status;
 
     // A pressed button lights its matching LED. With all buttons up, show the sweep.
     assign user_led = (|keys_pressed) ? {1'b0, keys_pressed} : sweep_led;
@@ -152,7 +171,8 @@ module top #(
         .clock_value(clock_value),
         .calendar_date(calendar_date),
         .bus_busy(rtc_bus_busy),
-        .hdmi_status(hdmi_status)
+        .hdmi_status(hdmi_status),
+        .ddr3_status(ddr3_status)
     );
 
     seven_segment display (
@@ -164,6 +184,32 @@ module top #(
         .sh_cp(sh_cp),
         .st_cp(st_cp)
     );
+
+    // The DDR3 build adds the memory pins, PHY, and startup test.
+`ifdef ACG525_DDR3
+    ddr3_demo memory (
+        .clk(clk),
+        .reset_n(reset_n),
+        .status(ddr3_status),
+        .ddr_addr(ddr_addr),
+        .ddr_bank(ddr_bank),
+        .ddr_cs_n(ddr_cs_n),
+        .ddr_ras_n(ddr_ras_n),
+        .ddr_cas_n(ddr_cas_n),
+        .ddr_we_n(ddr_we_n),
+        .ddr_ck(ddr_ck),
+        .ddr_ck_n(ddr_ck_n),
+        .ddr_cke(ddr_cke),
+        .ddr_odt(ddr_odt),
+        .ddr_reset_n(ddr_reset_n),
+        .ddr_dm(ddr_dm),
+        .ddr_dq(ddr_dq),
+        .ddr_dqs(ddr_dqs),
+        .ddr_dqs_n(ddr_dqs_n)
+    );
+`else
+    assign ddr3_status = 8'hEF; // DDR3 build option disabled
+`endif
 
     hdmi_demo hdmi_output (
         .clk(clk),
