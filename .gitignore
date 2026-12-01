@@ -1,0 +1,27 @@
+# Local reference material and workspace
+/Reference/
+/personal-skills-worktree/
+/.agents/
+/.codex/
+/.aws/
+
+# Gowin build and simulation output
+/build/
+/dist/
+/impl/
+*.fs
+*.fsx
+*.bin
+*.binx
+*.bit
+*.vg
+*.vvp
+*.vcd
+*.sdf
+*.log
+
+# Local settings
+/.vscode/
+/.idea/
+.env
+.env.*
