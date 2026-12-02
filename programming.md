@@ -84,6 +84,8 @@ The serial link runs at 115200 baud, 8N1. A set request starts with `0xA5`, foll
 
 Send `0xA7` on the same serial port for HDMI diagnostics. The reply is `0xD0` plus flags for PLL lock (bit 2), pixel clock startup (bit 1), and monitor hot plug (bit 0). `0xD7` means all three flags are set. Send `0xA8` for the [DDR3 test status](DDR3.md#check-the-memory-test).
 
+Send `0xA9` for [Ethernet link status](Ethernet.md#read-link-status).
+
 ### Build and Program from PowerShell
 
 Run from the repository root with Gowin's `gw_sh.exe` and `programmer_cli.exe` on PATH. The script builds for GW5A-25A in a temporary directory and returns the bitstream path. The CPU and slave-SPI GPIO options free R3 and T3 for the shared OLED and RTC bus.

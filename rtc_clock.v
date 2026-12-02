@@ -17,11 +17,12 @@ module rtc_clock #(
     output reg  [13:0] calendar_date, // Packed month (5), day (6), weekday (3)
     output wire        bus_busy,
     input  wire [2:0]  hdmi_status,
-    input  wire [7:0]  ddr3_status
+    input  wire [7:0]  ddr3_status,
+    input  wire [7:0]  ethernet_status
 );
     localparam [7:0] SET_REQUEST = 8'hA5, READ_REQUEST = 8'hA6, STATUS_REQUEST = 8'hA7,
                      RTC_REPLY = 8'h5A, ERROR_REPLY = 8'h15;
-    localparam [7:0] DDR3_STATUS_REQUEST = 8'hA8;
+    localparam [7:0] DDR3_STATUS_REQUEST = 8'hA8, ETHERNET_STATUS_REQUEST = 8'hA9;
     localparam [18:0] LAST_HUNDREDTH_CYCLE = 19'd499999;
     localparam [19:0] UART_PACKET_TIMEOUT = 20'd999999; // About 20 ms between bytes
 
@@ -132,7 +133,7 @@ module rtc_clock #(
 
             // Set packet: A5, seven calendar bytes (seconds first), XOR of the bytes.
             // A6 requests a read. The reply is 5A plus seven bytes, or 15 on error.
-            // A7 returns HDMI status. A8 returns the DDR3 calibration and test state.
+            // A7 reports HDMI status, A8 DDR3 test status, and A9 Ethernet link status.
             if (rx_valid && !request_pending && !host_operation && reply_count == 4'd0) begin
                 packet_timer <= UART_PACKET_TIMEOUT;
                 if (packet_index == 4'd0 || packet_timer == 20'd0) begin
@@ -147,6 +148,9 @@ module rtc_clock #(
                         reply_count <= 4'd1;
                     end else if (rx_data == DDR3_STATUS_REQUEST) begin
                         reply <= {56'd0, ddr3_status};
+                        reply_count <= 4'd1;
+                    end else if (rx_data == ETHERNET_STATUS_REQUEST) begin
+                        reply <= {56'd0, ethernet_status};
                         reply_count <= 4'd1;
                     end
                 end else if (packet_index < 4'd8) begin

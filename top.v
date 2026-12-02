@@ -1,4 +1,4 @@
-// Board top level. Connects the RTC, OLED, seven-segment display, LEDs, and HDMI.
+// Board top level for the peripheral demos.
 // DISPLAY_TEXT is an optional fixed test pattern for the seven-segment display.
 module top #(
     parameter [127:0] DISPLAY_TEXT = ""
@@ -19,7 +19,16 @@ module top #(
     output wire hdmi_clk_p,
     output wire hdmi_clk_n,
     output wire [2:0] hdmi_data_p,
-    output wire [2:0] hdmi_data_n
+    output wire [2:0] hdmi_data_n,
+    input  wire eth_rx_clk,
+    input  wire [3:0] eth_rxd,
+    input  wire eth_rx_ctl,
+    output wire eth_tx_clk,
+    output wire [3:0] eth_txd,
+    output wire eth_tx_ctl,
+    output wire eth_reset_n,
+    output wire eth_mdc,
+    inout  wire eth_mdio
 `ifdef ACG525_DDR3
     ,
     output wire [13:0]  ddr_addr,
@@ -53,6 +62,7 @@ module top #(
     reg key2_stable_pressed;
     reg hdmi_muted;
     wire [7:0] ddr3_status;
+    wire [7:0] ethernet_status;
 
     // A pressed button lights its matching LED. With all buttons up, show the sweep.
     assign user_led = (|keys_pressed) ? {1'b0, keys_pressed} : sweep_led;
@@ -172,7 +182,8 @@ module top #(
         .calendar_date(calendar_date),
         .bus_busy(rtc_bus_busy),
         .hdmi_status(hdmi_status),
-        .ddr3_status(ddr3_status)
+        .ddr3_status(ddr3_status),
+        .ethernet_status(ethernet_status)
     );
 
     seven_segment display (
@@ -220,5 +231,13 @@ module top #(
         .tmds_data_p(hdmi_data_p),
         .tmds_data_n(hdmi_data_n),
         .status(hdmi_clock_status)
+    );
+
+    ethernet_demo ethernet (
+        .clk(clk), .reset_n(reset_n),
+        .rx_clk(eth_rx_clk), .rxd(eth_rxd), .rx_ctl(eth_rx_ctl),
+        .tx_clk(eth_tx_clk), .txd(eth_txd), .tx_ctl(eth_tx_ctl),
+        .phy_reset_n(eth_reset_n), .mdc(eth_mdc), .mdio(eth_mdio),
+        .status(ethernet_status)
     );
 endmodule

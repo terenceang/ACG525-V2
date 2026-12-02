@@ -56,6 +56,7 @@ if {[catch {
     foreach source {
         seven_segment.v led_sweep.v buttons.v oled_display.v rtc_clock.v
         rtc_pcf8563.v rtc_uart.v hdmi_pattern.v hdmi_demo.sv
+        ethernet_demo.v ethernet_phy.v ethernet_echo.v
     } {
         add_file [file join $repo $source]
     }

@@ -32,7 +32,7 @@ The V2 core supplies DDR3 at 1.5 V. The DDR3 demo configures a 200 MHz memory cl
 | MIPI camera input | 24-pin FPC, four data lanes plus clock on the FPGA hard D-PHY | FPC1, sheet 8 |
 | MIPI LCD output | FPC labeled LCD, with four differential data pairs, a clock pair, I²C and two control GPIOs. Routed to FPGA I/O | P3, sheet 8 |
 | Parallel LCD expansion | 36-pin header with 28 FPGA signals plus power and ground | P11, sheet 7 |
-| Gigabit Ethernet | RJ45 and RTL8211F-CG PHY, connected to FPGA by RGMII | J2, sheet 2 |
+| Gigabit Ethernet | RJ45 and RTL8211F-CG PHY, connected to FPGA by 2.5 V RGMII. [Demo and pinout](Ethernet.md) | J2, sheet 2 |
 | FPGA USB 2.0 | USB-C connector by HDMI, wired to FPGA I/O for a soft USB core | J4, sheet 9 |
 | Serial console | USB-C connector by the barrel jack, CH9102F USB-to-UART bridge and TX/RX indicators | J5, sheet 3 |
 | Audio | ES8388 stereo codec with I²S audio and dedicated I²C control, blue stereo line input, green stereo line output and onboard microphone | U5, MK1, sheet 4 |
