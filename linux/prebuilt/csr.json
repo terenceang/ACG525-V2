@@ -1,0 +1,469 @@
+{
+    "csr_bases": {
+        "ctrl": 4026531840,
+        "ddrphy": 4026533888,
+        "uart": 4026535936,
+        "timer0": 4026537984,
+        "ethmac0": 4026540032,
+        "ethphy0": 4026542080,
+        "identifier_mem": 4026544128,
+        "sdram": 4026546176,
+        "video_framebuffer": 4026548224,
+        "video_framebuffer_vtg": 4026550272
+    },
+    "csr_registers": {
+        "ctrl_reset": {
+            "addr": 4026531840,
+            "size": 1,
+            "type": "rw"
+        },
+        "ctrl_scratch": {
+            "addr": 4026531844,
+            "size": 1,
+            "type": "rw"
+        },
+        "ctrl_bus_errors": {
+            "addr": 4026531848,
+            "size": 1,
+            "type": "ro"
+        },
+        "ddrphy_dly_sel": {
+            "addr": 4026533888,
+            "size": 1,
+            "type": "rw"
+        },
+        "ddrphy_rdly_dq_rst": {
+            "addr": 4026533892,
+            "size": 1,
+            "type": "rw"
+        },
+        "ddrphy_rdly_dq_inc": {
+            "addr": 4026533896,
+            "size": 1,
+            "type": "rw"
+        },
+        "ddrphy_rdly_dq_dir": {
+            "addr": 4026533900,
+            "size": 1,
+            "type": "rw"
+        },
+        "ddrphy_rdly_dq_bitslip_rst": {
+            "addr": 4026533904,
+            "size": 1,
+            "type": "rw"
+        },
+        "ddrphy_rdly_dq_bitslip": {
+            "addr": 4026533908,
+            "size": 1,
+            "type": "rw"
+        },
+        "ddrphy_burstdet_clr": {
+            "addr": 4026533912,
+            "size": 1,
+            "type": "rw"
+        },
+        "ddrphy_burstdet_seen": {
+            "addr": 4026533916,
+            "size": 1,
+            "type": "ro"
+        },
+        "uart_rxtx": {
+            "addr": 4026535936,
+            "size": 1,
+            "type": "rw"
+        },
+        "uart_txfull": {
+            "addr": 4026535940,
+            "size": 1,
+            "type": "ro"
+        },
+        "uart_rxempty": {
+            "addr": 4026535944,
+            "size": 1,
+            "type": "ro"
+        },
+        "uart_ev_status": {
+            "addr": 4026535948,
+            "size": 1,
+            "type": "ro"
+        },
+        "uart_ev_pending": {
+            "addr": 4026535952,
+            "size": 1,
+            "type": "rw"
+        },
+        "uart_ev_enable": {
+            "addr": 4026535956,
+            "size": 1,
+            "type": "rw"
+        },
+        "uart_txempty": {
+            "addr": 4026535960,
+            "size": 1,
+            "type": "ro"
+        },
+        "uart_rxfull": {
+            "addr": 4026535964,
+            "size": 1,
+            "type": "ro"
+        },
+        "timer0_load": {
+            "addr": 4026537984,
+            "size": 1,
+            "type": "rw"
+        },
+        "timer0_reload": {
+            "addr": 4026537988,
+            "size": 1,
+            "type": "rw"
+        },
+        "timer0_en": {
+            "addr": 4026537992,
+            "size": 1,
+            "type": "rw"
+        },
+        "timer0_update_value": {
+            "addr": 4026537996,
+            "size": 1,
+            "type": "rw"
+        },
+        "timer0_value": {
+            "addr": 4026538000,
+            "size": 1,
+            "type": "ro"
+        },
+        "timer0_ev_status": {
+            "addr": 4026538004,
+            "size": 1,
+            "type": "ro"
+        },
+        "timer0_ev_pending": {
+            "addr": 4026538008,
+            "size": 1,
+            "type": "rw"
+        },
+        "timer0_ev_enable": {
+            "addr": 4026538012,
+            "size": 1,
+            "type": "rw"
+        },
+        "ethmac0_sram_writer_slot": {
+            "addr": 4026540032,
+            "size": 1,
+            "type": "ro"
+        },
+        "ethmac0_sram_writer_length": {
+            "addr": 4026540036,
+            "size": 1,
+            "type": "ro"
+        },
+        "ethmac0_sram_writer_errors": {
+            "addr": 4026540040,
+            "size": 1,
+            "type": "ro"
+        },
+        "ethmac0_sram_writer_ev_status": {
+            "addr": 4026540044,
+            "size": 1,
+            "type": "ro"
+        },
+        "ethmac0_sram_writer_ev_pending": {
+            "addr": 4026540048,
+            "size": 1,
+            "type": "rw"
+        },
+        "ethmac0_sram_writer_ev_enable": {
+            "addr": 4026540052,
+            "size": 1,
+            "type": "rw"
+        },
+        "ethmac0_sram_reader_start": {
+            "addr": 4026540056,
+            "size": 1,
+            "type": "rw"
+        },
+        "ethmac0_sram_reader_ready": {
+            "addr": 4026540060,
+            "size": 1,
+            "type": "ro"
+        },
+        "ethmac0_sram_reader_level": {
+            "addr": 4026540064,
+            "size": 1,
+            "type": "ro"
+        },
+        "ethmac0_sram_reader_slot": {
+            "addr": 4026540068,
+            "size": 1,
+            "type": "rw"
+        },
+        "ethmac0_sram_reader_length": {
+            "addr": 4026540072,
+            "size": 1,
+            "type": "rw"
+        },
+        "ethmac0_sram_reader_ev_status": {
+            "addr": 4026540076,
+            "size": 1,
+            "type": "ro"
+        },
+        "ethmac0_sram_reader_ev_pending": {
+            "addr": 4026540080,
+            "size": 1,
+            "type": "rw"
+        },
+        "ethmac0_sram_reader_ev_enable": {
+            "addr": 4026540084,
+            "size": 1,
+            "type": "rw"
+        },
+        "ethmac0_preamble_crc": {
+            "addr": 4026540088,
+            "size": 1,
+            "type": "ro"
+        },
+        "ethmac0_rx_datapath_preamble_errors": {
+            "addr": 4026540092,
+            "size": 1,
+            "type": "ro"
+        },
+        "ethmac0_rx_datapath_crc_errors": {
+            "addr": 4026540096,
+            "size": 1,
+            "type": "ro"
+        },
+        "ethphy0_crg_reset": {
+            "addr": 4026542080,
+            "size": 1,
+            "type": "rw"
+        },
+        "ethphy0_crg_txdelay_taps": {
+            "addr": 4026542084,
+            "size": 1,
+            "type": "rw"
+        },
+        "ethphy0_mdio_w": {
+            "addr": 4026542088,
+            "size": 1,
+            "type": "rw"
+        },
+        "ethphy0_mdio_r": {
+            "addr": 4026542092,
+            "size": 1,
+            "type": "ro"
+        },
+        "sdram_dfii_control": {
+            "addr": 4026546176,
+            "size": 1,
+            "type": "rw"
+        },
+        "sdram_dfii_pi0_command": {
+            "addr": 4026546180,
+            "size": 1,
+            "type": "rw"
+        },
+        "sdram_dfii_pi0_command_issue": {
+            "addr": 4026546184,
+            "size": 1,
+            "type": "rw"
+        },
+        "sdram_dfii_pi0_address": {
+            "addr": 4026546188,
+            "size": 1,
+            "type": "rw"
+        },
+        "sdram_dfii_pi0_baddress": {
+            "addr": 4026546192,
+            "size": 1,
+            "type": "rw"
+        },
+        "sdram_dfii_pi0_wrdata": {
+            "addr": 4026546196,
+            "size": 2,
+            "type": "rw"
+        },
+        "sdram_dfii_pi0_rddata": {
+            "addr": 4026546204,
+            "size": 2,
+            "type": "ro"
+        },
+        "sdram_dfii_pi1_command": {
+            "addr": 4026546212,
+            "size": 1,
+            "type": "rw"
+        },
+        "sdram_dfii_pi1_command_issue": {
+            "addr": 4026546216,
+            "size": 1,
+            "type": "rw"
+        },
+        "sdram_dfii_pi1_address": {
+            "addr": 4026546220,
+            "size": 1,
+            "type": "rw"
+        },
+        "sdram_dfii_pi1_baddress": {
+            "addr": 4026546224,
+            "size": 1,
+            "type": "rw"
+        },
+        "sdram_dfii_pi1_wrdata": {
+            "addr": 4026546228,
+            "size": 2,
+            "type": "rw"
+        },
+        "sdram_dfii_pi1_rddata": {
+            "addr": 4026546236,
+            "size": 2,
+            "type": "ro"
+        },
+        "video_framebuffer_dma_base": {
+            "addr": 4026548224,
+            "size": 1,
+            "type": "rw"
+        },
+        "video_framebuffer_dma_length": {
+            "addr": 4026548228,
+            "size": 1,
+            "type": "rw"
+        },
+        "video_framebuffer_dma_enable": {
+            "addr": 4026548232,
+            "size": 1,
+            "type": "rw"
+        },
+        "video_framebuffer_dma_done": {
+            "addr": 4026548236,
+            "size": 1,
+            "type": "ro"
+        },
+        "video_framebuffer_dma_loop": {
+            "addr": 4026548240,
+            "size": 1,
+            "type": "rw"
+        },
+        "video_framebuffer_dma_offset": {
+            "addr": 4026548244,
+            "size": 1,
+            "type": "ro"
+        },
+        "video_framebuffer_vtg_enable": {
+            "addr": 4026550272,
+            "size": 1,
+            "type": "rw"
+        }
+    },
+    "constants": {
+        "config_platform_name": "acg525_v2",
+        "config_clock_frequency": 50000000,
+        "config_cpu_has_interrupt": null,
+        "config_cpu_reset_addr": 0,
+        "config_cpu_count": 1,
+        "config_cpu_isa": "rv32i2p0_ma",
+        "config_cpu_mmu": "sv32",
+        "config_cpu_dcache_size": 4096,
+        "config_cpu_dcache_ways": 1,
+        "config_cpu_dcache_block_size": 64,
+        "config_cpu_icache_size": 4096,
+        "config_cpu_icache_ways": 1,
+        "config_cpu_icache_block_size": 64,
+        "config_cpu_dtlb_size": 4,
+        "config_cpu_dtlb_ways": 4,
+        "config_cpu_itlb_size": 4,
+        "config_cpu_itlb_ways": 4,
+        "config_cpu_type_vexriscv_smp": null,
+        "config_cpu_variant_linux": null,
+        "config_cpu_family": "riscv",
+        "config_cpu_name": "vexriscv",
+        "config_cpu_human_name": "VexRiscv SMP-LINUX",
+        "config_cpu_nop": "nop",
+        "config_bios_no_build_time": null,
+        "config_identifier": "ACG525-v2 RISC-V Linux",
+        "video_framebuffer_base": 1341128704,
+        "video_framebuffer_hres": 640,
+        "video_framebuffer_vres": 480,
+        "video_framebuffer_depth": 16,
+        "config_csr_data_width": 32,
+        "config_csr_alignment": 32,
+        "config_csr_ordering_big": null,
+        "config_bus_standard": "wishbone",
+        "config_bus_data_width": 32,
+        "config_bus_address_width": 32,
+        "config_bus_bursting": 0,
+        "ethmac0_rx_slots": 1,
+        "ethmac0_tx_slots": 1,
+        "ethmac0_slot_size": 2048,
+        "config_cpu_interrupts": 4,
+        "ethmac0_interrupt": 3,
+        "timer0_interrupt": 2,
+        "uart_interrupt": 1
+    },
+    "memories": {
+        "opensbi": {
+            "base": 1089470464,
+            "size": 524288,
+            "type": "cached+linker"
+        },
+        "plic": {
+            "base": 4039114752,
+            "size": 4194304,
+            "type": "io"
+        },
+        "clint": {
+            "base": 4026597376,
+            "size": 65536,
+            "type": "io"
+        },
+        "rom": {
+            "base": 0,
+            "size": 24576,
+            "type": "cached"
+        },
+        "sram": {
+            "base": 268435456,
+            "size": 8192,
+            "type": "cached"
+        },
+        "main_ram": {
+            "base": 1073741824,
+            "size": 268435456,
+            "type": "cached"
+        },
+        "ethmac0": {
+            "base": 2952790016,
+            "size": 4096,
+            "type": "io+linker"
+        },
+        "ethmac0_rx": {
+            "base": 2952790016,
+            "size": 2048,
+            "type": "io"
+        },
+        "ethmac0_tx": {
+            "base": 2952792064,
+            "size": 2048,
+            "type": "io"
+        },
+        "video_framebuffer": {
+            "base": 1341128704,
+            "size": 614400,
+            "type": "cached+linker"
+        },
+        "csr": {
+            "base": 4026531840,
+            "size": 65536,
+            "type": "io"
+        }
+    },
+    "cores": {
+        "ctrl": "SoCController",
+        "ddrphy": "GW5DDRPHY",
+        "uart": "UART",
+        "timer0": "Timer",
+        "ethmac0": "LiteEthMAC",
+        "ethphy0": "LiteEthPHYRGMII",
+        "sdram": "LiteDRAMCore",
+        "video_framebuffer": "VideoFrameBuffer",
+        "video_framebuffer_vtg": "FixedVideoTiming"
+    }
+}

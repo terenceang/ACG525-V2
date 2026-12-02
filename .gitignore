@@ -25,3 +25,10 @@
 /.idea/
 .env
 .env.*
+
+# RISC-V Linux build dependencies and generated files
+/linux/.venv/
+/linux/upstream/
+/linux/build/
+/linux/boot/
+/linux/__pycache__/

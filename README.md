@@ -25,6 +25,10 @@ The optional DDR3 build generates the Gowin controller locally. [DDR3 build and 
 
 Use a gigabit link and a host on the same IPv4 subnet to try the Ethernet demo. [Ethernet setup and UART status](Ethernet.md)
 
+## RISC-V Linux
+
+The LiteX build provides an RV32 Linux system with a 640×480 HDMI console, Gigabit Ethernet, and USB serial. [Build and bring-up guide](linux/README.md)
+
 ## Hardware and attribution
 
 See the board specifications for carrier interfaces, HDL pin assignments, and HDMI clocking. [EVM specifications](EVM%20specs.md)
