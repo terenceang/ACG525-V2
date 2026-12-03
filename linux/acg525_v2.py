@@ -3,9 +3,10 @@
 """Single-hart RV32 Linux SoC for the ACG525-CORE-V2 and ACG525-CB-V2."""
 
 import argparse
+import os
 from pathlib import Path
 
-from migen import ClockDomain, If, Instance, Replicate, Signal
+from migen import ClockDomain, Constant, If, Instance, Replicate, Signal
 from migen.fhdl.simplify import SplitMemory
 from migen.fhdl.structure import _Fragment
 from migen.genlib.cdc import MultiReg
@@ -16,6 +17,7 @@ from litex.build.gowin.platform import GowinPlatform
 from litex.gen import LiteXModule
 from litex.soc.interconnect.stream import Endpoint
 from litex.soc.interconnect.csr import CSRStorage
+from litex.soc.cores.bitbang import I2CMaster
 from litex.soc.cores.clock.gowin_gw5a import GW5APLL
 from litex.soc.cores.cpu.vexriscv_smp.core import VexRiscvSMP
 from litex.soc.cores.video import VideoFrameBuffer, VideoGowinHDMIPHY, video_timing_layout
@@ -39,7 +41,9 @@ def ddr_pin(name, pins, *, standard="SSTL15_I", drive=12):
 # Core V2 schematic pp. 2, 3 and 4. Carrier V2 schematic pp. 1 and 3.
 IO = [
     ("clk50", 0, Pins("T9"), IOStandard("LVCMOS33")),
-    ("serial", 0, Subsignal("tx", Pins("V8")), Subsignal("rx", Pins("U8")),
+    ("serial", 0,
+        Subsignal("tx", Pins("V8"), Misc("PULL_MODE=NONE DRIVE=4")),
+        Subsignal("rx", Pins("U8"), Misc("PULL_MODE=UP")),
         IOStandard("LVCMOS33")),
     ("ddram", 0,
         ddr_pin("a", "A3 A6 B3 C7 B4 C8 C4 C6 D4 A2 E6 B6 A5 B2"),
@@ -61,14 +65,53 @@ IO = [
 ]
 
 
+# Core V2 schematic p. 4: GD25Q128ESIG 16 MiB SPI NOR on Bank 4 (3.3 V).
+SPIFLASH_IO = [
+    ("spiflash", 0,
+        Subsignal("cs_n", Pins("V3")),
+        Subsignal("clk",  Pins("R15")),
+        Subsignal("mosi", Pins("T13")),
+        Subsignal("miso", Pins("R13")),
+        Subsignal("wp",   Pins("T14")),
+        Subsignal("hold", Pins("V14")),
+        IOStandard("LVCMOS33"),
+    ),
+]
+
+
+# Carrier V2 sheet 11 (J3) and sheet 1 (P1); Core V2 sheet 4 (Bank 4, 3.3 V).
+# J3 pin 9 (SD_CD) is not routed to the FPGA; LiteSDCard assumes card present.
+SDCARD_IO = [
+    ("sdcard", 0,
+        Subsignal("clk",  Pins("P12"), Misc("PULL_MODE=NONE DRIVE=8")),
+        Subsignal("cmd",  Pins("V9"),  Misc("PULL_MODE=UP DRIVE=8")),
+        Subsignal("data", Pins("V10 U10 R10 T10"), Misc("PULL_MODE=UP DRIVE=8")),
+        IOStandard("LVCMOS33"),
+    ),
+]
+
+
+# Carrier V2 sheet 11 (P9 OLED, U3 PCF8563T RTC, U4 24LC64 EEPROM); Bank 5 (3.3 V).
+# External 4.7 kOhm pull-ups are fitted on the carrier.
+I2C_IO = [
+    ("i2c", 0,
+        Subsignal("scl", Pins("R3"), Misc("PULL_MODE=NONE DRIVE=4")),
+        Subsignal("sda", Pins("T3"), Misc("PULL_MODE=NONE DRIVE=4")),
+        IOStandard("LVCMOS33"),
+    ),
+]
+
+
 # Carrier V2 HDMI sheet and P8 connector. Bank 5 is powered at 3.3 V.
+# Use true LVDS (TLVDS_OBUF, LVDS25, 3.5 mA) matching the board's 49.9 ohm
+# TMDS pull-ups to 3.3 V and the verified hdmi_demo.sv configuration.
 HDMI_IO = [
     ("hdmi", 0,
         Subsignal("clk_p", Pins("M10")), Subsignal("clk_n", Pins("N9")),
         Subsignal("data0_p", Pins("R7")), Subsignal("data0_n", Pins("T7")),
         Subsignal("data1_p", Pins("T6")), Subsignal("data1_n", Pins("V6")),
         Subsignal("data2_p", Pins("R5")), Subsignal("data2_n", Pins("T5")),
-        IOStandard("LVCMOS33D"), Misc("PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3"),
+        IOStandard("LVDS25"), Misc("PULL_MODE=NONE DRIVE=3.5 BANK_VCCIO=3.3"),
     ),
 ]
 
@@ -169,10 +212,71 @@ class F60C1A0002(DDR3Module):
         tRP=13.125, tRCD=13.125, tWR=15, tRFC=(160, None), tFAW=(None, 45), tRAS=36)}
 
 
+class GW5APLLAWithInit(GW5APLL):
+    """Wrap GW5A PLLA with Gowin's PLL_INIT dynamic reconfiguration sequencer."""
+
+    def do_finalize(self):
+        super().do_finalize()
+        pll_inst = next(s for s in self._fragment.specials if isinstance(s, Instance) and s.of == self.primitive)
+        self._fragment.specials.remove(pll_inst)
+        config = self.compute_config()
+        primitive_lock = Signal()
+        pll_reset_out = Signal()
+        md_inc = Signal()
+        md_opc = Signal(2)
+        md_wr_data = Signal(8)
+        md_rd_data = Signal(8)
+        self.params.update(
+            i_RESET=pll_reset_out,
+            o_LOCK=primitive_lock,
+            i_MDCLK=self.clkin,
+            i_MDOPC=md_opc,
+            i_MDAINC=md_inc,
+            i_MDWDI=md_wr_data,
+            o_MDRDO=md_rd_data,
+        )
+        self.specials += [
+            Instance("PLL_INIT",
+                p_CLK_PERIOD=int(round(1e9 / self.clkin_freq)),
+                p_MULTI_FAC=config["mdiv"],
+                i_I_RST=self.reset,
+                i_I_MD_CLK=self.clkin,
+                o_O_RST=pll_reset_out,
+                o_O_MD_INC=md_inc,
+                o_O_MD_OPC=md_opc,
+                o_O_MD_WR_DATA=md_wr_data,
+                i_I_MD_RD_DATA=md_rd_data,
+                i_I_LOCK=primitive_lock,
+                o_O_LOCK=self.locked,
+                i_PLL_INIT_BYPASS=0,
+                i_MDOPC=Constant(0, 2),
+                i_MDAINC=0,
+                i_MDWDI=Constant(0, 8),
+            ),
+            Instance(self.primitive, name=self.name or "", **self.params),
+        ]
+
+
+def find_pll_init_source(override=None):
+    env_path = override or os.environ.get("ACG525_PLL_INIT_SOURCE")
+    if env_path:
+        path = Path(env_path)
+        if path.is_file():
+            return path
+        raise FileNotFoundError(f"Gowin PLL_INIT source not found: {path}")
+    for root in (Path("/mnt/c/Gowin"), Path("C:/Gowin")):
+        if root.is_dir():
+            matches = sorted(root.glob("*/IDE/ipcore/PLL_ADV/data/PLLA/pll_init.v"), reverse=True)
+            if matches:
+                return matches[0]
+    raise FileNotFoundError("Could not locate Gowin PLLA pll_init.v; pass --pll-init or set ACG525_PLL_INIT_SOURCE")
+
+
 class ClockReset(LiteXModule):
     # Clock/reset sequence follows LiteX-Boards' Tang Mega 138K GW5 DDR3
-    # target (BSD-2-Clause), with the GW5A-25A PLLA and this board's clocks.
-    def __init__(self, platform, with_hdmi=False):
+    # target (BSD-2-Clause), with the GW5A-25A PLLA, PLL_INIT, and this board's clocks.
+    def __init__(self, platform, with_hdmi=False, pll_init=None):
+        platform.add_source(str(find_pll_init_source(pll_init)))
         self.rst = Signal()
         self.phy_stop = Signal()
         self.phy_reset = Signal()
@@ -200,7 +304,7 @@ class ClockReset(LiteXModule):
             ),
         ]
 
-        self.pll = pll = GW5APLL(devicename=platform.devicename, device=platform.device, name="ddr_pll")
+        self.pll = pll = GW5APLLAWithInit(devicename=platform.devicename, device=platform.device, name="ddr_pll")
         pll.register_clkin(ref, REF_HZ)
         pll.create_clkout(self.cd_sys2x_i, 2 * SYS_HZ, with_reset=False)
         # Gowin derives the PLLA and CLKDIV clocks from this reference clock.
@@ -218,6 +322,8 @@ class ClockReset(LiteXModule):
                 i_RESETN=~self.phy_reset, o_CLKOUT=self.cd_sys.clk),
             AsyncResetSynchronizer(self.cd_sys, ~pll.locked | self.phy_reset),
         ]
+        platform.add_generated_clock_constraint(self.cd_sys.clk, ref,
+            divide_by=1, multiply_by=1, name="sys_clk", pin="CLKDIV/CLKOUT")
         if with_hdmi:
             self.cd_hdmi = ClockDomain("hdmi")
             self.cd_hdmi5x = ClockDomain("hdmi5x", reset_less=True)
@@ -228,12 +334,22 @@ class ClockReset(LiteXModule):
                     i_RESETN=pll.locked, o_CLKOUT=self.cd_hdmi.clk),
                 AsyncResetSynchronizer(self.cd_hdmi, ~pll.locked),
             ]
+            platform.add_generated_clock_constraint(self.cd_hdmi.clk, ref,
+                divide_by=2, multiply_by=1, name="hdmi_clk", pin="hdmi_clkdiv/CLKOUT")
 
 
 class ACG525V2Platform(GowinPlatform):
     bios_rom = None
 
     def get_verilog(self, fragment, **kwargs):
+        # Replace VexRiscvSMP's generic Ram_1w_1rs with our syn_keep version so
+        # GowinSynthesis preserves 1-cycle READ_MODE=0 latency on multi-BSRAM
+        # DataCache banks (added during VexRiscvSMP.do_finalize).
+        gowin_ram = str(Path(__file__).resolve().parent / "ram_1w_1rs_gowin.v")
+        self.sources = [
+            (gowin_ram, lang, lib) if Path(src).name == "Ram_1w_1rs_Generic.v" else (src, lang, lib)
+            for (src, lang, lib) in self.sources
+        ]
         if self.bios_rom is not None:
             # Split after Builder initializes the ROM, so both banks carry
             # the compiled BIOS contents when the Verilog is generated.
@@ -246,7 +362,7 @@ class ACG525V2Platform(GowinPlatform):
 
 
 class ACG525V2SoC(SoCCore):
-    def __init__(self, with_hdmi=False, with_hdmi_console=False, with_ethernet=False):
+    def __init__(self, with_hdmi=False, with_hdmi_console=False, with_ethernet=False, with_spi_flash=False, with_sdcard=False, with_i2c=False, pll_init=None):
         with_hdmi = with_hdmi or with_hdmi_console
         platform = ACG525V2Platform("GW5A-LV25UG324C2/I1", IO, devicename="GW5A-25A")
         if with_hdmi:
@@ -256,18 +372,45 @@ class ACG525V2SoC(SoCCore):
             platform.toolchain.options["use_sspi_as_gpio"] = 1
         if with_ethernet:
             platform.add_extension(ETH_IO)
-        self.crg = ClockReset(platform, with_hdmi=with_hdmi)
+        if with_spi_flash:
+            platform.add_extension(SPIFLASH_IO)
+            platform.toolchain.options["use_mspi_as_gpio"] = 1
+        if with_sdcard:
+            platform.add_extension(SDCARD_IO)
+        if with_i2c:
+            platform.add_extension(I2C_IO)
+        self.crg = ClockReset(platform, with_hdmi=with_hdmi, pll_init=pll_init)
         # One Wishbone memory path avoids the wide BRAM FIFOs used by the
         # processor's two native DDR ports in the full-peripheral build.
         VexRiscvSMP.wishbone_memory = with_hdmi_console and with_ethernet
+        rom_size = 32 * 1024 if (with_spi_flash or with_sdcard) else (24 * 1024 if with_hdmi_console else 0x10000)
         SoCCore.__init__(self, platform, SYS_HZ, ident="ACG525-v2 RISC-V Linux",
             cpu_type="vexriscv_smp", cpu_variant="linux", uart_baudrate=115200,
-            integrated_rom_size=24 * 1024 if with_hdmi_console else 0x10000,
+            integrated_rom_size=rom_size,
             integrated_sram_size=0x2000)
-        if with_hdmi_console:
+        # Declare asynchronous CDC clock domains as false paths so Gowin STA
+        # does not report false hold/setup paths across MultiReg synchronizers.
+        async_clocks = ["clk50", "sys_clk"]
+        if with_hdmi:
+            async_clocks.append("hdmi_clk")
+        if with_ethernet:
+            async_clocks.append("eth_clocks_rx")
+        for i, clk_a in enumerate(async_clocks):
+            for clk_b in async_clocks[i + 1:]:
+                platform.add_false_path_constraints(clk_a, clk_b)
+        if with_hdmi_console and not (with_spi_flash or with_sdcard):
             # Pack the BIOS into a 16 KiB and an 8 KiB ROM to avoid
             # Gowin rounding a 24 KiB monolithic memory up to 32 KiB.
             platform.bios_rom = self.rom.mem
+        if with_spi_flash:
+            self.add_board_spi_flash()
+        if with_sdcard:
+            # Numbered CSRs expose the SD controller to Linux without pulling
+            # FatFs into the 32 KiB BIOS ROM (SPI flash handles booting).
+            self.add_sdcard(name="sdcard0", sdcard_name="sdcard")
+        if with_i2c:
+            # Shared I2C bus (P9 OLED 0x3C, PCF8563T RTC 0x51, 24LC64 EEPROM 0x50).
+            self.i2c0 = I2CMaster(platform.request("i2c"))
 
         self.ddrphy = GW5DDRPHY(platform.request("ddram"), sys_clk_freq=SYS_HZ,
             nphases=2, dll_off=True)
@@ -286,7 +429,7 @@ class ACG525V2SoC(SoCCore):
         if with_ethernet:
             self.add_board_ethernet(platform)
         if with_hdmi:
-            self.hdmi_phy = VideoGowinHDMIPHY(platform.request("hdmi"), clock_domain="hdmi")
+            self.hdmi_phy = VideoGowinHDMIPHY(platform.request("hdmi"), clock_domain="hdmi", true_lvds=True)
             if with_hdmi_console:
                 self.add_fixed_framebuffer()
             else:
@@ -314,6 +457,18 @@ class ACG525V2SoC(SoCCore):
         self.add_constant("VIDEO_FRAMEBUFFER_VRES", height)
         self.add_constant("VIDEO_FRAMEBUFFER_DEPTH", 16)
 
+    def add_board_spi_flash(self):
+        from litespi.modules import GD25Q128
+        from litespi.opcodes import SpiNorFlashOpCodes
+
+        self.mem_map["spiflash"] = 0x20000000
+        self.add_spi_flash(mode="1x", module=GD25Q128(SpiNorFlashOpCodes.READ_1_1_1_FAST),
+            with_master=False, clk_freq=25_000_000)
+        # Reserve the first 2 MiB of the 16 MiB SPI NOR for the FPGA bitstream.
+        self.add_constant("FLASH_BOOT_ADDRESS", self.mem_map["spiflash"] + 0x200000)
+        self.add_constant("FLASH_BOOT_PRIORITY", 0)
+        self.add_constant("SERIAL_BOOT_PRIORITY", 10)
+
     def add_board_ethernet(self, platform):
         from liteeth.phy.common import LiteEthPHYHWReset
         from liteeth.phy.parallel.rgmii.gw5 import LiteEthPHYRGMII
@@ -340,19 +495,29 @@ def main():
     video_mode.add_argument("--hdmi", action="store_true", help="Enable the HDMI color-bar generator")
     video_mode.add_argument("--hdmi-console", action="store_true", help="Enable the HDMI framebuffer")
     parser.add_argument("--ethernet", action="store_true", help="Enable the board Gigabit MAC")
+    parser.add_argument("--spi-flash", action="store_true", help="Enable memory-mapped SPI NOR flash boot")
+    parser.add_argument("--sdcard", action="store_true", help="Enable the board 4-bit microSD slot (J3)")
+    parser.add_argument("--i2c", action="store_true", help="Enable the shared I2C bus (OLED/RTC/EEPROM)")
+    parser.add_argument("--pll-init", type=Path, default=None, help="Path to Gowin PLLA pll_init.v")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--generate-only", action="store_true", help="Skip BIOS compilation and Gowin EDA")
     mode.add_argument("--bios-only", action="store_true", help="Build the BIOS and emit the Gowin project")
     args = parser.parse_args()
 
     out = args.output_dir.resolve()
-    builder = Builder(ACG525V2SoC(with_hdmi=args.hdmi, with_hdmi_console=args.hdmi_console, with_ethernet=args.ethernet), output_dir=str(out), csr_json=str(out / "csr.json"),
+    builder = Builder(ACG525V2SoC(with_hdmi=args.hdmi, with_hdmi_console=args.hdmi_console, with_ethernet=args.ethernet, with_spi_flash=args.spi_flash, with_sdcard=args.sdcard, with_i2c=args.i2c, pll_init=args.pll_init), output_dir=str(out), csr_json=str(out / "csr.json"),
         csr_csv=str(out / "csr.csv"), bios_console="lite" if args.hdmi_console else "full", bios_lto=args.hdmi_console,
-        compile_software=not args.generate_only, integrated_rom_auto_size=not args.hdmi_console)
+        compile_software=not args.generate_only, integrated_rom_auto_size=not (args.hdmi_console or args.spi_flash or args.sdcard))
     build_name = ("acg525_v2_hdmi_console" if args.hdmi_console else
         "acg525_v2_hdmi" if args.hdmi else "acg525_v2")
     if args.ethernet:
         build_name += "_ethernet"
+    if args.spi_flash:
+        build_name += "_spiflash"
+    if args.sdcard:
+        build_name += "_sdcard"
+    if args.i2c:
+        build_name += "_i2c"
     builder.build(build_name=build_name, run=not (args.generate_only or args.bios_only))
 
 
